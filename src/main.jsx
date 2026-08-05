@@ -1,3 +1,6 @@
+// Must run before react-virtuoso mounts — see flushTimingProbe.js.
+import "./flushTimingProbe.js";
+
 import { createRoot } from "react-dom/client";
 
 import App from "./App.jsx";

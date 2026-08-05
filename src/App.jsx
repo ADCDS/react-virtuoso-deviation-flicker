@@ -44,7 +44,9 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
+import { Virtuoso as Virtuoso1388 } from "react-virtuoso-1388";
 
+import { classifyFlushTiming, getFlushProbeEvents } from "./flushTimingProbe.js";
 import { createJumpDetector } from "./jumpDetector.js";
 import { Virtuoso as VirtuosoPatched } from "./vendor/virtuoso-patched.mjs";
 
@@ -59,6 +61,7 @@ const STATS_POLL_MS = 250;
 const VARIANTS = [
 	{ id: "unpatched", label: "react-virtuoso 4.18.4 (unpatched)" },
 	{ id: "patched", label: "patched (flushSync in ResizeObserver path)" },
+	{ id: "1388", label: "react-virtuoso @ main (e1186cd, built from source, includes #1388)" },
 ];
 
 const rows = Array.from({ length: ROW_COUNT }, (_, i) => i);
@@ -117,8 +120,13 @@ const VIRTUOSO_PROPS = {
  * PANE MODE (inside an iframe): one list + its own detector.
  * ------------------------------------------------------------------------- */
 
+const LIST_BY_VARIANT = {
+	patched: VirtuosoPatched,
+	"1388": Virtuoso1388,
+};
+
 function PaneApp({ variant }) {
-	const List = variant === "patched" ? VirtuosoPatched : Virtuoso;
+	const List = LIST_BY_VARIANT[variant] ?? Virtuoso;
 	const [runId, setRunId] = useState(0);
 	const detectorRef = useRef(null);
 	if (!detectorRef.current) {
@@ -142,6 +150,7 @@ function PaneApp({ variant }) {
 		window.__paneApi = {
 			variant,
 			getStats: () => detector.getSnapshot().panes[variant],
+			getFlushEvents: () => getFlushProbeEvents().map((e) => ({ ...e, classification: classifyFlushTiming(e) })),
 			scrollBy: (top) => detector.getScroller(variant)?.scrollBy({ top }),
 			getScrollTop: () => detector.getScroller(variant)?.scrollTop ?? null,
 			reset: () => {
@@ -204,7 +213,7 @@ function ShellPane({ variant, label, iframeRef }) {
 
 function ShellApp() {
 	const [running, setRunning] = useState(false);
-	const iframeRefs = { unpatched: useRef(null), patched: useRef(null) };
+	const iframeRefs = { unpatched: useRef(null), patched: useRef(null), "1388": useRef(null) };
 
 	// The driver: ONE interval scrolls BOTH iframes' scrollers by the same
 	// amount at the same time, so they exercise identically. Manual scrolling
@@ -235,6 +244,11 @@ function ShellApp() {
 		window.__virtuosoJumpStats = () => ({
 			panes: Object.fromEntries(
 				VARIANTS.map(({ id }) => [id, iframeRefs[id].current?.contentWindow?.__paneApi?.getStats() ?? null]),
+			),
+		});
+		window.__flushTimingReport = () => ({
+			panes: Object.fromEntries(
+				VARIANTS.map(({ id }) => [id, iframeRefs[id].current?.contentWindow?.__paneApi?.getFlushEvents() ?? null]),
 			),
 		});
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -277,6 +291,6 @@ function ShellApp() {
 
 export default function App() {
 	const variant = new URLSearchParams(window.location.search).get("variant");
-	if (variant === "unpatched" || variant === "patched") return <PaneApp variant={variant} />;
+	if (VARIANTS.some((v) => v.id === variant)) return <PaneApp variant={variant} />;
 	return <ShellApp />;
 }

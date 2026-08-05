@@ -9,6 +9,17 @@ and the current `main` branch on
 [`FINDINGS.md`](./FINDINGS.md) for the source-level trace, version history,
 and related upstream issues.
 
+**Update:** a third pane runs react-virtuoso built from the tip of `main`
+(commit `e1186cd`, same code as published `4.18.11`), which includes
+[#1388](https://github.com/petyosi/react-virtuoso/pull/1388) — the fix
+[petyosi suggested](https://github.com/petyosi/react-virtuoso/pull/1482#issuecomment-5188272825)
+might already cover this. It visibly does **not** flicker in this scenario,
+but not because `deviation`'s dispatch became synchronous — it's still the
+same unwrapped `useState` call. See `FINDINGS.md` for why it's masked anyway
+(a same-tick side effect of `useSyncExternalStore` scheduling a sync-lane
+microtask flush for a *different*, co-updated piece of state), and why that
+masking is scenario-specific rather than a general fix.
+
 ## The bug
 
 react-virtuoso's flat list applies its upward-scroll compensation (the
@@ -35,14 +46,15 @@ Open the printed URL. Press **▶ Auto-scroll up**.
 
 ## What you should see
 
-Two panes with the identical 3000-row list (every 7th row is 300 px tall, the
-size tree seeds 36 px via `defaultItemHeight`), identical props, driven by one
-shared interval. The left pane (pristine `react-virtuoso@4.18.4`) visibly
-stutters and its red **visible jumps** counter climbs ~5×/second, max single
-jump 264 px (= the 300−36 estimate error); its border flashes red on each
-jump. The right pane (patched) scrolls smoothly and stays at **0**. Manual
-scrolling inside either pane works too, and **Reset** returns both to the
-bottom and zeroes the counters.
+Three panes with the identical 3000-row list (every 7th row is 300 px tall,
+the size tree seeds 36 px via `defaultItemHeight`), identical props, driven
+by one shared interval. The left pane (pristine `react-virtuoso@4.18.4`)
+visibly stutters and its red **visible jumps** counter climbs ~5×/second, max
+single jump 264 px (= the 300−36 estimate error); its border flashes red on
+each jump. The middle pane (patched) scrolls smoothly and stays at **0**. The
+right pane (`main`/`4.18.11`, unpatched, includes #1388) also stays smooth —
+see the "Update" note above for why. Manual scrolling inside any pane works
+too, and **Reset** returns all three to the bottom and zeroes the counters.
 
 ## The exact one-line diff
 
