@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>react-virtuoso 4.18.4 — ResizeObserver deviation flicker repro</title>
+		<style>
+			/* Single small styles block — no frameworks. Flash uses `outline`
+			   (not border-width) so the flash itself never causes layout shifts
+			   and cannot pollute the detector. */
+			* { box-sizing: border-box; }
+			body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 16px 24px; color: #1a1a1a; background: #fafafa; }
+			header h1 { font-size: 20px; margin: 0 0 8px; }
+			header p { max-width: 980px; margin: 0 0 12px; line-height: 1.45; }
+			.controls { margin: 0 0 16px; }
+			.controls button { font-size: 16px; padding: 8px 16px; margin-right: 10px; cursor: pointer; }
+			.row-of-panes { display: flex; flex-direction: row; gap: 2vw; }
+			.col { flex: 1 1 0; min-width: 0; }
+			.col h2 { font-size: 15px; margin: 0 0 6px; font-weight: 600; }
+			.counter { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2; }
+			.counter.ok { color: #15803d; }
+			.counter.bad { color: #dc2626; }
+			.sub { color: #555; font-size: 13px; margin: 2px 0 8px; min-height: 1.4em; font-variant-numeric: tabular-nums; }
+			.pane { height: 520px; border: 1px solid #94a3b8; background: #fff; }
+			.pane iframe { display: block; width: 100%; height: 100%; border: 0; }
+			/* pane mode (inside the iframes): the list fills the iframe viewport */
+			body:has(> #root .pane-fill) { padding: 0; background: #fff; }
+			.pane-fill { height: 100vh; }
+			.pane-fill[data-flash="1"] { outline: 4px solid #dc2626; outline-offset: -4px; }
+		</style>
+		<script type="module" crossorigin src="/react-virtuoso-deviation-flicker/assets/index-BfUvvaMW.js"></script>
+	</head>
+	<body>
+		<div id="root"></div>
+		<script>
+			// Force react-virtuoso's deviation-compensation branch (its `_e`→Jo system
+			// checks /iP(ad|od|hone)/ && /WebKit/ lazily) so the repro is deterministic
+			// on any machine: on this branch the upward-scroll compensation is applied
+			// purely through React state (the deviation marginTop) dispatched from the
+			// measurement ResizeObserver — the exact dispatch under test. Desktop
+			// Chrome otherwise takes a synchronous element.scrollBy shortcut that
+			// masks the scheduling difference in light-weight demos (production-size
+			// content hits the deviation path on all platforms during prepend
+			// transactions; iOS WebKit hits it on every upward scroll).
+			//
+			// Open with ?noua=1 to SKIP the pin — used for the real-device Android
+			// test, where the point is the genuine UA: the unpatched pane then takes
+			// the stompable element.scrollBy branch during touch drags while the
+			// patched vendor (maxTouchPoints-widened gate) takes the deviation branch.
+			if (!new URLSearchParams(location.search).has("noua")) {
+				Object.defineProperty(Navigator.prototype, "userAgent", {
+					get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+				});
+			}
+		</script>
+	</body>
+</html>
